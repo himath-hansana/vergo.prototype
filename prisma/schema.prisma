@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  admin
+  employee
+  customer
+}
+
+enum PaymentMethod {
+  COD
+  BANK_TRANSFER
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  PAID
+}
+
+enum OrderStatus {
+  NEW
+  CLAIMED
+  READY
+  DISPATCHED
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String
+  email         String   @unique
+  phone_number  String?
+  role          Role     @default(customer)
+  password_hash String
+  
+  inventory     Inventory[]
+  picked_orders Order[]
+  activity_logs ActivityLog[]
+}
+
+model Product {
+  id            Int      @id @default(autoincrement())
+  name          String
+  description   String?
+  price         Float
+  image_url     String?
+  category      String?
+  district_fees Json?    // { "Jaffna": 400, "Colombo": 250 }
+
+  inventory     Inventory[]
+}
+
+model Inventory {
+  id             Int      @id @default(autoincrement())
+  product_id     Int
+  product        Product  @relation(fields: [product_id], references: [id])
+  owner_id       Int      // Admin or Employee ID
+  owner          User     @relation(fields: [owner_id], references: [id])
+  size           String
+  color          String
+  stock_quantity Int
+}
+
+model Order {
+  id                String        @id @default(uuid()) // using string for #ORD-1001 style if needed, or keeping int. Prompt suggests #ORD-1001, let's use String for flexibility or Int with manual formatting. Let's use String default uuid for now.
+  customer_name     String
+  phone_primary     String
+  address           String
+  district          String
+  total_amount      Float
+  courier_fee       Float
+  payment_method    PaymentMethod
+  payment_status    PaymentStatus @default(PENDING)
+  order_status      OrderStatus   @default(NEW)
+  payment_proof_img String?
+  employee_id       Int?
+  employee          User?         @relation(fields: [employee_id], references: [id])
+
+  activity_logs     ActivityLog[]
+}
+
+model ActivityLog {
+  id                 Int      @id @default(autoincrement())
+  order_id           String
+  order              Order    @relation(fields: [order_id], references: [id])
+  user_id            Int
+  user               User     @relation(fields: [user_id], references: [id])
+  action_description String
+  timestamp          DateTime @default(now())
+}
